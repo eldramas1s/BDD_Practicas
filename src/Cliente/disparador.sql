@@ -1,0 +1,1 @@
+--Errores en Cliente: RAISE_APPLICATION_ERROR(-20020, -20029)
