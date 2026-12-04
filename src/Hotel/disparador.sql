@@ -1,0 +1,1 @@
+--Errores en Hotel: RAISE_APPLICATION_ERROR(-20040, -20049)
