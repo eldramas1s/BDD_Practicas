@@ -7,4 +7,4 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20030, 'El salario del empleado no puede disminuir');
     END IF;
 END;
-
+/
