@@ -4,7 +4,7 @@ CREATE TABLE Empleado (
   dni varchar(9) NOT NULL,
   telefono int,
   direccion varchar(255),
-  fecha_contrato_multi date,
+  fecha_contrat_multi date CONSTRAINT nn_fecha_contrat_multi NOT NULL,
   
   CONSTRAINT pk_id_empleado PRIMARY KEY(id_empleado)
 );

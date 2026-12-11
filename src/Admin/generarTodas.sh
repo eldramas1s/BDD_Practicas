@@ -15,9 +15,14 @@ entidades=(Articulo Proveedor Empleado Hotel Cliente Producir Suministrar Reserv
 # Concatenamos cada archivo añadiendo un salto de línea al final
 for entidad in "${entidades[@]}"; do
     echo "-- $entidad" >> generarTodas.sql
+    echo "-- $entidad" >> disparadoresTodos.sql
     cat "../$entidad/creacion.sql" >> generarTodas.sql
+    cat "../$entidad/disparadores.sql" >> disparadoresTodos.sql
     echo "" >> generarTodas.sql
     echo "" >> generarTodas.sql
+    echo "" >> disparadoresTodos.sql
+    echo "" >> disparadoresTodos.sql
 done
 
 echo "Archivo generarTodas.sql generado correctamente."
+echo "Archivo disparadoresTodos.sql generado correctamente."
