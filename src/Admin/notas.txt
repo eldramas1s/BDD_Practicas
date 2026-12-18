@@ -1,1 +1,6 @@
 Para disparadores encargados de restricciones, SIEMPRE lanzar un error y descartar el cambio.
+
+Disparadores de update:
+Por lo menos el de Reservar - Ignorar la tupla a actualizar comprobando que la primary key
+(idhotel, idcliente, fechainicio) de la tupla nueva sea la misma que la antigua (ignorar la version vieja de la tupla)
+
