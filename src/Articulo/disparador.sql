@@ -16,3 +16,4 @@ BEGIN
         raise_application_error(-20010, 'No se puede eliminar el artículo porque todavía es suministrado');
     END IF;
 END;
+/

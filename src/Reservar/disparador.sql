@@ -17,12 +17,12 @@ BEGIN
     FROM Reservar
     WHERE id_cliente = :NEW.id_cliente
       AND id_hotel <> :NEW.id_hotel
-      AND (:NEW.fecha_entrada < fecha_salida
-      AND :NEW.fecha_salida > fecha_entrada)
-      OR  (:NEW.fecha_entrada > fecha_entrada
-      AND :NEW.fecha_entrada < fecha_salida)
-      OR  (fecha_entrada > :NEW.fecha_entrada
-      AND fecha_entrada < :NEW.fecha_salida);
+      AND (:NEW.fecha_entrada <= fecha_salida
+      AND :NEW.fecha_salida >= fecha_entrada)
+      OR  (:NEW.fecha_entrada >= fecha_entrada
+      AND :NEW.fecha_entrada <= fecha_salida)
+      OR  (fecha_entrada >= :NEW.fecha_entrada
+      AND fecha_entrada <= :NEW.fecha_salida);
 
     SELECT num_hab_simple, num_hab_doble
     INTO v_simples, v_dobles

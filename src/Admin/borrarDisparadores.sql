@@ -10,4 +10,3 @@ DROP TRIGGER Trabajar_Before;
 DROP TRIGGER Suministrar_Before;
 DROP TRIGGER Reservar_Before;
 DROP TRIGGER Producir_Before;
-

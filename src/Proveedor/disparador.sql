@@ -20,3 +20,4 @@ BEGIN
         raise_application_error(-20060, 'No se puede eliminar el proveedor porque todavía suministra algo');
     END IF;
 END;
+/

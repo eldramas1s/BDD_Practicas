@@ -8,6 +8,7 @@ cd "$(dirname "$0")" || exit
 
 # Vaciamos o creamos el archivo destino desde cero
 > generarTodas.sql
+> disparadoresTodos.sql
 
 # Lista ordenada de entidades
 entidades=(Articulo Proveedor Empleado Hotel Cliente Producir Suministrar Reservar Trabajar)
