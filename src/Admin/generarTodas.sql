@@ -25,7 +25,7 @@ CREATE TABLE Empleado (
   dni varchar(9) NOT NULL,
   telefono int,
   direccion varchar(255),
-  fecha_contrato_multi date,
+  fecha_contrat_multi date CONSTRAINT nn_fecha_contrat_multi NOT NULL,
   
   CONSTRAINT pk_id_empleado PRIMARY KEY(id_empleado)
 );
@@ -48,7 +48,6 @@ CREATE TABLE HOTEL (
     CONSTRAINT fk_id_director FOREIGN KEY(id_director) REFERENCES EMPLEADO(id_empleado),
     CONSTRAINT unique_director UNIQUE (id_director)
 );
-
 
 -- Cliente
 CREATE TABLE CLIENTE(
@@ -95,7 +94,7 @@ CREATE TABLE Reservar (
     id_cliente NUMBER,
     id_hotel NUMBER,
     fecha_entrada DATE,
-    fecha_salida DATE,
+    fecha_salida DATE CONSTRAINT nn_fecha_salida_reservar NOT NULL,
     --Se usan 2 decimales para el precio por noche, un máximo de 7 cifras no decimales (menos de 10 millones por noche)
     precio_por_noche DECIMAL(9, 2) CONSTRAINT nn_precio_por_noche_reservar NOT NULL,
     tipo_hab varchar(255) CONSTRAINT nn_tipo_hab_reservar NOT NULL,
