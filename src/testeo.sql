@@ -10,3 +10,4 @@ select * from Suministrar;
 
 select * from user_triggers;
 
+select * from user_views;

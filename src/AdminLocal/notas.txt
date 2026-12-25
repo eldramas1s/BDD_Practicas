@@ -1,0 +1,1 @@
+Para disparadores encargados de restricciones, SIEMPRE lanzar un error y descartar el cambio.
