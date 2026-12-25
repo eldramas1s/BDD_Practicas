@@ -1,20 +1,39 @@
 -- Articulo
 --Errores en Articulo: RAISE_APPLICATION_ERROR(-20010, -20019)
+--CREATE OR REPLACE TRIGGER Articulo_Before
+--BEFORE DELETE ON ARTICULO
+--FOR EACH ROW
+--DECLARE
+--    articulos_con_suministro NUMBER;
+--BEGIN
+    --Contamos cuántos suministros de ese artículo tienen cantidad > 0
+--    SELECT COUNT(*) INTO articulos_con_suministro
+--        FROM SUMINISTRAR
+--        WHERE cantidad > 0 
+--       AND id_articulo=:OLD.id_articulo;
+
+    --Si hay al menos uno con suma > 0, se impide el borrado
+--    IF articulos_con_suministro > 0 THEN
+--        raise_application_error(-20010, 'No se puede eliminar el artículo porque todavía es suministrado');
+--   END IF;
+--END;
+--/
+
+--Errores en Articulo: RAISE_APPLICATION_ERROR(-20010, -20019)
 CREATE OR REPLACE TRIGGER Articulo_Before
 BEFORE DELETE ON ARTICULO
 FOR EACH ROW
 DECLARE
-    articulos_con_suministro NUMBER;
+    v_cantidad_total NUMBER;
 BEGIN
-    --Contamos cuántos suministros de ese artículo tienen cantidad > 0
-    SELECT COUNT(*) INTO articulos_con_suministro
-        FROM SUMINISTRAR
-        WHERE cantidad > 0 
-        AND id_articulo=:OLD.id_articulo;
+    -- Sumamos todas las cantidades suministradas (si no hay suministros, NVL devuelve 0)
+    SELECT NVL(SUM(cantidad), 0) INTO v_cantidad_total
+    FROM SUMINISTRAR
+    WHERE id_articulo = :OLD.id_articulo;
 
-    --Si hay al menos uno con suma > 0, se impide el borrado
-    IF articulos_con_suministro > 0 THEN
-        raise_application_error(-20010, 'No se puede eliminar el artículo porque todavía es suministrado');
+    -- Si la cantidad total es distinta de 0 (o > 0), se impide el borrado
+    IF v_cantidad_total <> 0 THEN
+        RAISE_APPLICATION_ERROR(-20010, 'No se puede eliminar el artículo porque la cantidad total suministrada es distinta de 0.');
     END IF;
 END;
 /
@@ -54,16 +73,7 @@ END;
 
 -- Cliente
 --Errores en Cliente: RAISE_APPLICATION_ERROR(-20020, -20029)
--- SOLO SE HA COPIADO
-CREATE OR REPLACE TRIGGER Cliente_Before 
-BEFORE UPDATE ON Trabajar
-FOR EACH ROW 
-BEGIN
-    IF :NEW.salario < :OLD.salario THEN
-        RAISE_APPLICATION_ERROR(-20030, 'El salario del empleado no puede disminuir');
-    END IF;
-END;
-/
+
 
 
 -- Producir
@@ -137,32 +147,37 @@ END;
 /
 
 -- Reservar
---Errores en Reservar: RAISE_APPLICATION_ERROR(-20070, -20079)
 CREATE OR REPLACE TRIGGER Reservar_Before
 BEFORE INSERT OR UPDATE ON Reservar
 FOR EACH ROW
 DECLARE
-    PRAGMA AUTONOMOUS_TRANSACTION; -- Evita el error de tabla mutante de forma directa 
-    v_solapamientos NUMBER := 0;
-    v_simples NUMBER := 0;
-    v_dobles NUMBER := 0;
-    v_total NUMBER := 0;
+    PRAGMA AUTONOMOUS_TRANSACTION; -- Evita el error de tabla mutante
+    v_solapamientos    NUMBER := 0;
+    v_simples          NUMBER := 0;
+    v_dobles           NUMBER := 0;
+    v_total            NUMBER := 0;
     v_simples_ocupadas NUMBER := 0;
-    v_dobles_ocupadas NUMBER := 0;
-
+    v_dobles_ocupadas  NUMBER := 0;
 BEGIN
+    -- 1. Validar que la fecha de entrada sea anterior a la de salida (Restricción 5)
+    IF :NEW.fecha_salida IS NOT NULL AND :NEW.fecha_entrada >= :NEW.fecha_salida THEN
+        RAISE_APPLICATION_ERROR(-20072, 'Error: La fecha de entrada debe ser anterior a la fecha de salida.');
+    END IF;
+
+    -- 2. Comprobar solapamiento en otros hoteles del mismo cliente (Restricción 6)
     SELECT COUNT(*)
     INTO v_solapamientos
     FROM Reservar
     WHERE id_cliente = :NEW.id_cliente
       AND id_hotel <> :NEW.id_hotel
-      AND (:NEW.fecha_entrada <= fecha_salida
-      AND :NEW.fecha_salida >= fecha_entrada)
-      OR  (:NEW.fecha_entrada >= fecha_entrada
-      AND :NEW.fecha_entrada <= fecha_salida)
-      OR  (fecha_entrada >= :NEW.fecha_entrada
-      AND fecha_entrada <= :NEW.fecha_salida);
+      AND :NEW.fecha_entrada < fecha_salida
+      AND :NEW.fecha_salida > fecha_entrada;
 
+    IF v_solapamientos > 0 THEN
+        RAISE_APPLICATION_ERROR(-20071, 'Error: El cliente ya tiene una reserva en otro hotel en esas fechas.');
+    END IF;
+
+    -- 3. Obtener capacidad del hotel
     SELECT num_hab_simple, num_hab_doble
     INTO v_simples, v_dobles
     FROM Hotel
@@ -170,12 +185,13 @@ BEGIN
 
     v_total := v_simples + v_dobles;
 
+    -- 4. Contar habitaciones ocupadas en esas fechas (con < y > simétricos)
     SELECT COUNT(*)
     INTO v_simples_ocupadas
     FROM Reservar
     WHERE id_hotel = :NEW.id_hotel
       AND tipo_hab = 'sencilla'
-      AND :NEW.fecha_entrada <= fecha_salida
+      AND :NEW.fecha_entrada < fecha_salida
       AND :NEW.fecha_salida > fecha_entrada;
 
     SELECT COUNT(*)
@@ -183,18 +199,10 @@ BEGIN
     FROM Reservar
     WHERE id_hotel = :NEW.id_hotel
       AND tipo_hab = 'doble'
-      AND :NEW.fecha_entrada <= fecha_salida
+      AND :NEW.fecha_entrada < fecha_salida
       AND :NEW.fecha_salida > fecha_entrada;
-    
-    IF v_solapamientos > 0 THEN
-        RAISE_APPLICATION_ERROR(-20071, 'Error: El cliente ya tiene una reserva en otro hotel en esas fechas.');
-    END IF;
-    
 
-    IF :NEW.fecha_salida IS NOT NULL AND :NEW.fecha_entrada >= :NEW.fecha_salida THEN
-        RAISE_APPLICATION_ERROR(-20072, 'Error: La fecha de entrada debe ser anterior a la fecha de salida.');
-    END IF;
-
+    -- 5. Validar capacidad total, sencilla y doble (Restricción 4)
     IF v_total - (v_simples_ocupadas + v_dobles_ocupadas) <= 0 THEN
         RAISE_APPLICATION_ERROR(-20073, 'Error: No hay habitaciones disponibles en el hotel para esas fechas.');
     ELSIF :NEW.tipo_hab = 'sencilla' AND v_simples_ocupadas >= v_simples THEN
@@ -203,25 +211,22 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20075, 'Error: No hay habitaciones dobles disponibles en el hotel para esas fechas.');
     END IF;
 
-    COMMIT; -- Obligatorio al usar PRAGMA AUTONOMOUS_TRANSACTION !
+    COMMIT; -- Obligatorio al usar PRAGMA AUTONOMOUS_TRANSACTION
 END;
 /
 
-
-
 -- Trabajar
---Errores en Trabajar: RAISE_APPLICATION_ERROR(-20090, -20099)
 CREATE OR REPLACE TRIGGER Trabajar_Before 
 BEFORE INSERT OR UPDATE ON Trabajar
 FOR EACH ROW 
 DECLARE
-    fecha_contratacion date;
-    max_fecha_asignacion date;
-    max_fecha_finalizacion date;
-    last_wage number;
-
+    PRAGMA AUTONOMOUS_TRANSACTION; -- Evita el error de tabla mutante (ORA-04091)
+    fecha_contratacion     DATE;
+    max_fecha_asignacion   DATE;
+    max_fecha_finalizacion DATE;
+    last_wage              NUMBER;
 BEGIN
-
+    -- 1. Comprobar que la fecha de asignación no sea anterior a la contratación (Restricción 11)
     SELECT fecha_contrat_multi 
     INTO fecha_contratacion
     FROM Empleado 
@@ -231,31 +236,36 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20091, 'Error: La fecha de asignación no puede ser anterior a la fecha de contratación del empleado en la multinacional.');
     END IF;
 
-    SELECT MAX(fecha_asignacion)
-    INTO max_fecha_asignacion
-    FROM Trabajar
-    WHERE id_empleado = :NEW.id_empleado;
+    -- 2. Comprobar que no se baje el salario en un UPDATE (Restricción 10)
+    IF UPDATING AND :NEW.salario < :OLD.salario THEN
+        RAISE_APPLICATION_ERROR(-20092, 'Error: No se le puede reducir el salario a un empleado.');
+    END IF;
 
-    IF max_fecha_asignacion IS NOT NULL THEN
-        SELECT fecha_finalizacion, salario
-        INTO max_fecha_finalizacion, last_wage
+    -- 3. Comprobar historial solo en INSERT (o si cambia la fecha de asignación)
+    IF INSERTING THEN
+        SELECT MAX(fecha_asignacion)
+        INTO max_fecha_asignacion
         FROM Trabajar
-        WHERE id_empleado = :NEW.id_empleado 
-          AND fecha_asignacion = max_fecha_asignacion;
+        WHERE id_empleado = :NEW.id_empleado;
 
-        IF last_wage > :NEW.salario THEN
-            RAISE_APPLICATION_ERROR(-20092, 'Error: No se le puede reducir el salario a un empleado.');
-        ELSE
-            IF max_fecha_finalizacion IS NULL THEN
+        IF max_fecha_asignacion IS NOT NULL THEN
+            SELECT fecha_finalizacion, salario
+            INTO max_fecha_finalizacion, last_wage
+            FROM Trabajar
+            WHERE id_empleado = :NEW.id_empleado 
+              AND fecha_asignacion = max_fecha_asignacion;
+
+            IF last_wage > :NEW.salario THEN
+                RAISE_APPLICATION_ERROR(-20092, 'Error: No se le puede reducir el salario a un empleado.');
+            ELSIF max_fecha_finalizacion IS NULL THEN
                 RAISE_APPLICATION_ERROR(-20093, 'Error: El empleado tiene un trabajo activo en otro hotel.');
-            ELSE
-                IF :NEW.fecha_asignacion <= max_fecha_finalizacion THEN
-                    RAISE_APPLICATION_ERROR(-20094, 'Error: La fecha de asignación no puede ser anterior o igual a la fecha de finalización del trabajo anterior.');
-                END IF;
+            ELSIF :NEW.fecha_asignacion <= max_fecha_finalizacion THEN
+                RAISE_APPLICATION_ERROR(-20094, 'Error: La fecha de asignación no puede ser anterior o igual a la fecha de finalización del trabajo anterior.');
             END IF;
         END IF;
     END IF;
 
+    COMMIT; -- Obligatorio al usar PRAGMA AUTONOMOUS_TRANSACTION
 END;
 /
 

@@ -8,3 +8,5 @@ select * from Reservar;
 select * from Producir;
 select * from Suministrar;
 
+select * from user_triggers;
+
